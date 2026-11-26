@@ -21,7 +21,7 @@ only you can make in the installer. Layout:
 
   p1  512 MiB  ESP, vfat              -> /boot/efi
   p2  4 GiB    ext4                   -> /boot
-  p3  rest     LUKS2 -> VG $VG -> LV swap (asked, default $SWAP) + LV root (btrfs @ -> /, @home -> /home)
+  p3  rest     LUKS2 -> VG $VG -> LV swap (asked, default $SWAP, 0 = none) + LV root (btrfs @ -> /, @home -> /home)
 
 Steps:
   1/3 Prepare disk: partition, encrypt, build LVM + btrfs, mount under /target
@@ -116,9 +116,9 @@ fdisk -l "$DISK"
 echo
 # ponytail: only checks swap leaves >1 GiB for root; pick a sane size yourself.
 while :; do
-    read -rp "Swap size, e.g. 16G or 512M [$SWAP]: " s
+    read -rp "Swap size, e.g. 16G or 512M, 0 for none [$SWAP]: " s
     s=${s:-$SWAP}; s=${s^^}
-    [[ $s =~ ^[1-9][0-9]*[MGT]$ ]] || { echo "use a number with M, G or T"; continue; }
+    [[ $s =~ ^(0|[1-9][0-9]*[MGT])$ ]] || { echo "use 0 or a number with M, G or T"; continue; }
     (( $(numfmt --from=iec "$s") + (4 * 1024 + 512 + 1024) * 1024 * 1024 < $(lsblk -bdno SIZE "$DISK") )) \
         || { echo "$s doesn't fit on $DISK"; continue; }
     SWAP=$s; break
@@ -149,9 +149,9 @@ run cryptsetup open "${P[2]}" "$LUKS"
 
 run pvcreate "/dev/mapper/$LUKS"
 run vgcreate "$VG" "/dev/mapper/$LUKS"
-run lvcreate -L "$SWAP" -n swap "$VG"
+[[ $SWAP == 0 ]] || run lvcreate -L "$SWAP" -n swap "$VG"
 run lvcreate -l 100%FREE -n root "$VG"
-run mkswap "/dev/$VG/swap"
+[[ $SWAP == 0 ]] || run mkswap "/dev/$VG/swap"
 run mkfs.btrfs -f "/dev/$VG/root"
 
 mnt=$(mktemp -d)
@@ -195,8 +195,8 @@ cat >/target/etc/fstab <<FSTAB
 UUID=$(blkid -s UUID -o value "${P[1]}") /boot           ext4    defaults        0       2
 UUID=$(blkid -s UUID -o value "${P[0]}")  /boot/efi       vfat    umask=0077      0       1
 /dev/mapper/$VG-root /home           btrfs   defaults,subvol=@home 0       2
-/dev/mapper/$VG-swap none            swap    sw              0       0
 FSTAB
+[[ $SWAP == 0 ]] || echo "/dev/mapper/$VG-swap none            swap    sw              0       0" >>/target/etc/fstab
 echo "$LUKS UUID=$UUID none luks,discard" >/target/etc/crypttab
 cat /target/etc/fstab; echo; cat /target/etc/crypttab
 banner "Done"
