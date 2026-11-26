@@ -21,7 +21,7 @@ only you can make in the installer. Layout:
 
   p1  512 MiB  ESP, vfat              -> /boot/efi
   p2  4 GiB    ext4                   -> /boot
-  p3  rest     LUKS2 -> VG $VG -> LV swap ($SWAP) + LV root (btrfs @ -> /, @home -> /home)
+  p3  rest     LUKS2 -> VG $VG -> LV swap (asked, default $SWAP) + LV root (btrfs @ -> /, @home -> /home)
 
 Steps:
   1/3 Prepare disk: partition, encrypt, build LVM + btrfs, mount under /target
@@ -114,7 +114,16 @@ mount_tree() {
 banner "Step 1/3: Prepare disk"
 fdisk -l "$DISK"
 echo
-read -rp "Type ERASE to wipe $DISK: " answer
+# ponytail: only checks swap leaves >1 GiB for root; pick a sane size yourself.
+while :; do
+    read -rp "Swap size, e.g. 16G or 512M [$SWAP]: " s
+    s=${s:-$SWAP}; s=${s^^}
+    [[ $s =~ ^[1-9][0-9]*[MGT]$ ]] || { echo "use a number with M, G or T"; continue; }
+    (( $(numfmt --from=iec "$s") + (4 * 1024 + 512 + 1024) * 1024 * 1024 < $(lsblk -bdno SIZE "$DISK") )) \
+        || { echo "$s doesn't fit on $DISK"; continue; }
+    SWAP=$s; break
+done
+read -rp "Type ERASE to wipe $DISK (swap $SWAP): " answer
 [[ $answer == ERASE ]] || { echo "aborted"; exit 1; }
 
 for p in $(parts); do run wipefs -a "$p"; done

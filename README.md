@@ -6,7 +6,7 @@ Installs Linux Mint 27 onto a whole disk with full-disk encryption:
 |---|---|---|
 | p1 | 512 MiB | ESP, vfat → `/boot/efi` |
 | p2 | 4 GiB | ext4 → `/boot` |
-| p3 | rest | LUKS2 → LVM VG `system` → LV `swap` (32G) + LV `root` (btrfs, `@` → `/`, `@home` → `/home`) |
+| p3 | rest | LUKS2 → LVM VG `system` → LV `swap` (size asked, Enter = 32G) + LV `root` (btrfs, `@` → `/`, `@home` → `/home`) |
 
 Mint 27's installer can't build this layout and has no "Something else"
 option, so the script uses `live-installer-expert-mode`: it prepares and mounts
@@ -76,4 +76,4 @@ own heading, and pauses whenever you need to click something in the installer:
 2. **Run installer:** click through to "Installation paused".
 3. **Write fstab + crypttab:** then let the installer finish and reboot.
 
-Layout sizes and the VG name are constants at the top of the script.
+The swap default and the VG name are constants at the top of the script.
