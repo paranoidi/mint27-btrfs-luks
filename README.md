@@ -14,6 +14,10 @@ everything under `/target`, starts the installer, and writes `fstab` and
 `crypttab` when the installer pauses. It stops between steps to tell you what
 to click.
 
+**Disclaimer:**
+
+Use at your own risk. Ideally have only devices connected you are comfortable erasing.
+
 ## Use
 
 ### Step 1: Get the script into the live session
