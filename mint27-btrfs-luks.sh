@@ -24,9 +24,9 @@ only you can make in the installer. Layout:
   p3  rest     LUKS2 -> VG $VG -> LV swap ($SWAP) + LV root (btrfs @ -> /, @home -> /home)
 
 Steps:
-  1. partition, encrypt, build LVM + btrfs, mount everything under /target
-  2. start live-installer-expert-mode; you click through to "Installation paused"
-  3. write fstab + crypttab into /target; you let the installer finish and reboot
+  1/3 Prepare disk: partition, encrypt, build LVM + btrfs, mount under /target
+  2/3 Run installer: you click through to "Installation paused"
+  3/3 Write fstab + crypttab: then you let the installer finish and reboot
 USAGE
 }
 [[ ${1:-} == -h || ${1:-} == --help ]] && { usage; exit 0; }
@@ -62,9 +62,7 @@ Next:
      It walks you through the installer, pausing for the clicks you must make.
      -h shows the layout and the steps first.
 
-/cdrom is where Ubuntu-based live systems normally mount the boot medium; this
-is not confirmed on Mint 27. If the file isn't there, find where the ISO is
-mounted with:
+If the file isn't at /cdrom, find where the ISO is mounted with:
   findmnt -o TARGET,SOURCE,FSTYPE | grep -i iso9660
 NEXT
     exit 0
@@ -73,7 +71,7 @@ fi
 [[ $(id -u) == 0 ]] || { echo "run with sudo" >&2; exit 1; }
 
 STEP=checks
-die() { echo "step '$STEP': $* — ABORT" >&2; exit 1; }
+die() { echo "[$STEP] $* — ABORT" >&2; exit 1; }
 run() { printf '\n+ %s\n' "$*"; "$@"; }
 banner() { STEP=$1; printf '\n\033[1m=== %s\033[0m\n' "$1"; }
 # Read until the user types $1; q aborts.
@@ -112,8 +110,8 @@ mount_tree() {
     done
 }
 
-# --- 1 ------------------------------------------------------------------------
-banner "1/3 prepare disk"
+# --- Step 1/3: prepare disk ------------------------------------------------------
+banner "Step 1/3: Prepare disk"
 fdisk -l "$DISK"
 echo
 read -rp "Type ERASE to wipe $DISK: " answer
@@ -159,8 +157,8 @@ for m in /target /target/home /target/boot /target/boot/efi; do
 done
 findmnt -R /target
 
-# --- 2 ------------------------------------------------------------------------
-banner "2/3 installer"
+# --- Step 2/3: run installer -----------------------------------------------------
+banner "Step 2/3: Run installer"
 setsid live-installer-expert-mode >"$LOG" 2>&1 &
 sleep 5
 installer_running || { cat "$LOG" >&2; die "installer did not start (log above)"; }
@@ -179,8 +177,8 @@ while :; do
     echo "/target doesn't hold a copied system yet — wait for \"Installation paused\"."
 done
 
-# --- 3 ------------------------------------------------------------------------
-banner "3/3 fstab + crypttab"
+# --- Step 3/3: write fstab + crypttab --------------------------------------------
+banner "Step 3/3: Write fstab + crypttab"
 [[ -e /target/etc/fstab ]] && cp /target/etc/fstab /target/etc/fstab.orig
 cat >/target/etc/fstab <<FSTAB
 # <file system> <mount point>   <type>  <options>       <dump>  <pass>
@@ -192,7 +190,7 @@ UUID=$(blkid -s UUID -o value "${P[0]}")  /boot/efi       vfat    umask=0077    
 FSTAB
 echo "$LUKS UUID=$UUID none luks,discard" >/target/etc/crypttab
 cat /target/etc/fstab; echo; cat /target/etc/crypttab
-banner "done"
+banner "Done"
 cat <<DONE
 
 Now in the installer: dismiss "Installation paused" (OK / Next) and let it

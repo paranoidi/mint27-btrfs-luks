@@ -16,26 +16,64 @@ to click.
 
 ## Use
 
-1. Bake the script into the ISO (needs `xorriso`, no root):
+### Step 1: Get the script into the live session
 
-   ```
-   ./mint27-btrfs-luks.sh patch linuxmint-27-cinnamon-64bit.iso
-   ```
+Pick one:
 
-   This writes `linuxmint-27-cinnamon-64bit-patched.iso`. Its boot setup is
-   kept unchanged.
+- **Download it in the live session** (needs network). Boot the stock ISO,
+  open a terminal, and run:
 
-2. Boot the patched ISO, open a terminal, and run:
+  ```
+  wget -O /tmp/mint27-btrfs-luks.sh https://raw.githubusercontent.com/paranoidi/mint27-btrfs-luks/main/mint27-btrfs-luks.sh
+  ```
 
-   ```
-   sudo bash /cdrom/mint27-btrfs-luks.sh /dev/sdX
-   ```
+  or
 
-   **The whole disk is erased.** It shows `fdisk -l` and asks you to type
-   `ERASE` first. `-h` lists the steps.
+  ```
+  curl -fLo /tmp/mint27-btrfs-luks.sh https://raw.githubusercontent.com/paranoidi/mint27-btrfs-luks/main/mint27-btrfs-luks.sh
+  ```
 
-`/cdrom` is where Ubuntu-based live systems normally mount the boot medium.
-If the script isn't there, `findmnt -o TARGET,SOURCE,FSTYPE | grep -i iso9660`
-shows where the ISO is mounted.
+- **Bake it into the ISO** (no network needed at install time). On any Linux
+  box with `xorriso`, no root:
+
+  ```
+  ./mint27-btrfs-luks.sh patch linuxmint-27-cinnamon-64bit.iso
+  ```
+
+  This writes `linuxmint-27-cinnamon-64bit-patched.iso` with the boot setup
+  unchanged. In the live session the script is at `/cdrom/mint27-btrfs-luks.sh`.
+  If it isn't there, `findmnt -o TARGET,SOURCE,FSTYPE | grep -i iso9660` shows
+  where the ISO is mounted.
+
+- **Second USB stick:** copy the script onto any stick, plug it in after
+  booting, and use it from where the file manager mounts it
+  (`/media/mint/<label>/`). Make sure the target disk isn't that stick.
+
+- **Ventoy:** copy the stock ISO and the script onto a Ventoy stick; the
+  script sits on the Ventoy data partition. Some live systems can't mount
+  that partition while booted from it; if so, use another option.
+
+### Step 2: Find the target disk
+
+```
+lsblk -d -o NAME,SIZE,MODEL
+```
+
+### Step 3: Run it
+
+```
+sudo bash /tmp/mint27-btrfs-luks.sh /dev/sdX
+```
+
+(use `/cdrom/…` or `/media/mint/<label>/…` instead of `/tmp/…` if you got the
+script that way).
+
+**The whole disk is erased.** It shows `fdisk -l` and asks you to type
+`ERASE` first. `-h` lists the steps. It then runs three steps, each under its
+own heading, and pauses whenever you need to click something in the installer:
+
+1. **Prepare disk:** partition, encrypt, build LVM + btrfs, mount under `/target`.
+2. **Run installer:** click through to "Installation paused".
+3. **Write fstab + crypttab:** then let the installer finish and reboot.
 
 Layout sizes and the VG name are constants at the top of the script.
